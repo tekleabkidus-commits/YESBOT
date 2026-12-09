@@ -10,7 +10,7 @@
 - 50/100/500 ETB rewards redeemed as **one encrypted, uniquely assigned promo code** per successful withdrawal.
 - Unavailable promo stock means no money is deducted. Tell the user to try again after restocking.
 - Issued codes can be recovered in the user's Withdrawal History and viewed by the Owner after an audited reveal.
-- Promo inventory uploaded from **Excel XLSX or CSV**: column 1 = `code`, optional column 2 = `amount` in ETB. Download the Excel template in **Rewards → Promo Codes**. Rows with malformed codes, sample placeholders, duplicates, or disallowed denominations are skipped.
+- In **Rewards → Promo Codes**, choose an enabled ETB value and upload an **XLSX or CSV**. The downloadable template uses `code` in column A and an optional `amount` in column B. Store codes with leading zeros as text. You can also upload the provider's **Scratch Card Number** export with its **Active** and **Used ?** columns. The selected value applies to each active, unused card. The result shows how many codes were added and how many rows were skipped. Uploading the same file again preserves existing codes and their issued status.
 - Backoffice: Referral Reports, Promo Codes, Withdrawal History, Player Wallets, Reward Settings. Financial controls are **Owner-only**.
 
 ## Production rollout (Laravel Cloud)

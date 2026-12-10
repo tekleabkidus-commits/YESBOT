@@ -20,18 +20,23 @@
         <section class="ly-panel">
             <div class="ly-panel-head"><div><h2>Import new promo codes</h2><p>Bulk upload Excel (.xlsx) or CSV files securely</p></div><span class="ly-pill ly-ok">Encrypted at rest</span></div>
             <div class="ly-panel-body">
-                <div class="ly-hint"><span>ⓘ</span><div><strong>Format:</strong> Column A = <code>code</code>, column B = <code>amount</code> (optional ETB value). Use real unused promo codes. Invalid, duplicate and sample codes are automatically skipped.</div></div>
-                <form wire:submit="upload" enctype="multipart/form-data" style="margin-top:20px">
+                <div class="ly-hint"><span>ⓘ</span><div>Use the Excel template with <code>code</code> in column A and an optional <code>amount</code> in column B. You can also upload a Scratch Card Number export. Only active, unused cards are imported at the selected value. Format codes with leading zeros as text.</div></div>
+                <form method="POST" action="{{ route('filament.admin.pages.promo-inventory.import', absolute: false) }}" enctype="multipart/form-data" style="margin-top:20px" x-data="{ submitting: false }" x-on:submit="submitting = true">
+                    @csrf
                     <div class="ly-form-row">
                         <div class="ly-field">
                             <label for="ly-default-value">Default value</label>
-                            <select id="ly-default-value" class="ly-input" wire:model="denomination" aria-label="Default promo code denomination">
-                                <option value="50">50 ETB</option><option value="100">100 ETB</option><option value="500">500 ETB</option>
+                            <select id="ly-default-value" name="denomination" class="ly-input" required aria-label="Default promo code denomination">
+                                @forelse($denominations as $amount)
+                                    <option value="{{ $amount }}" @selected((string) old('denomination') === (string) $amount)>{{ $amount }} ETB</option>
+                                @empty
+                                    <option value="">Enable a value in Reward Settings</option>
+                                @endforelse
                             </select>
                         </div>
                         <div class="ly-field ly-wide">
                             <label for="ly-sheet">Select your spreadsheet</label>
-                            <input id="ly-sheet" class="ly-input" type="file" wire:model="spreadsheet" accept=".xlsx,.csv" aria-describedby="ly-upload-limit">
+                            <input id="ly-sheet" name="spreadsheet" class="ly-input" type="file" required accept=".xlsx,.csv" aria-describedby="ly-upload-limit">
                         </div>
                     </div>
                     @error('denomination')<div class="ly-form-error" role="alert" style="margin-top:8px">{{ $message }}</div>@enderror
@@ -39,10 +44,15 @@
                     <div id="ly-upload-limit" class="ly-small" style="margin:12px 0">Up to 10 MB per file. Existing issued codes are never overwritten.</div>
                     <div class="ly-form-footer">
                         <p>Upload is restricted to the Owner. New codes will appear in the stock table after a successful import.</p>
-                        <button type="submit" class="ly-action ly-primary" wire:loading.attr="disabled" wire:target="upload,spreadsheet">↑ Import promo codes <span wire:loading wire:target="upload,spreadsheet">…</span></button>
+                        <button type="submit" class="ly-action ly-primary" @disabled(empty($denominations)) x-bind:disabled="submitting || {{ empty($denominations) ? 'true' : 'false' }}" x-text="submitting ? 'Importing…' : '↑ Import promo codes'">↑ Import promo codes</button>
                     </div>
                 </form>
-                @if($lastImport)<div class="ly-hint ly-success" role="status" style="margin-top:14px"><span>✓</span><div>{{ $lastImport }}</div></div>@endif
+                @if($result = session('promoImport'))
+                    <div class="ly-hint {{ $result['imported'] ? 'ly-success' : 'ly-warning' }}" role="status" style="margin-top:14px">
+                        <span>{{ $result['imported'] ? '✓' : 'ⓘ' }}</span>
+                        <div>Imported {{ number_format($result['imported']) }} codes. Skipped {{ number_format($result['duplicates']) }} duplicates and {{ number_format($result['invalid']) }} invalid rows.</div>
+                    </div>
+                @endif
             </div>
         </section>
         <section class="ly-panel">

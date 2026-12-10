@@ -2,20 +2,21 @@
 
 namespace App\Filament\Pages;
 
+use App\Http\Controllers\ImportPromoCodesController;
 use App\Services\AuditLogger;
-use App\Services\Rewards\PromoImportService;
 use App\Services\Rewards\RewardService;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Pages\PageConfiguration;
+use Filament\Panel;
 use Illuminate\Support\Facades\DB;
-use Livewire\WithFileUploads;
+use Illuminate\Support\Facades\Route;
 use Livewire\WithPagination;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Writer;
 
 class PromoInventory extends Page
 {
-    use WithFileUploads;
     use WithPagination;
 
     protected string $view = 'filament.pages.promo-inventory';
@@ -23,10 +24,7 @@ class PromoInventory extends Page
     protected static string|\UnitEnum|null $navigationGroup = 'Rewards';
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-ticket';
     protected static ?int $navigationSort = 2;
-    public $spreadsheet;
-    public int $denomination = 50;
     public string $filter = 'all';
-    public string $lastImport = '';
     public string $searchTerm = '';
 
     public static function canAccess(): bool
@@ -34,33 +32,13 @@ class PromoInventory extends Page
         return auth()->user()?->isOwner() === true;
     }
 
-    public function upload(): void
+    public static function routes(Panel $panel, ?PageConfiguration $configuration = null): void
     {
-        abort_unless(static::canAccess(), 403);
-        $this->validate([
-            'spreadsheet' => ['required', 'file', 'mimes:xlsx,csv,txt', 'max:10240'],
-            'denomination' => ['required', 'integer', 'in:50,100,500'],
-        ]);
-        $allowed = app(RewardService::class)->denominations();
-        if (! in_array($this->denomination, $allowed, true)) {
-            $this->addError('denomination', 'This denomination is disabled in Reward Settings.');
-            return;
-        }
-        try {
-            $result = app(PromoImportService::class)->import($this->spreadsheet, $this->denomination, $allowed);
-        } catch (\Throwable $e) {
-            report($e);
-            $this->addError('spreadsheet', 'Import failed. Verify the file is a valid XLSX or CSV and try again.');
-            return;
-        }
+        parent::routes($panel, $configuration);
 
-        app(AuditLogger::class)->log('rewards.codes.imported', null, [
-            'batch' => $result['batch'], 'imported' => $result['imported'],
-            'duplicates' => $result['duplicates'], 'invalid' => $result['invalid'],
-        ]);
-        $this->lastImport = "Imported {$result['imported']} codes. Skipped {$result['duplicates']} duplicates and {$result['invalid']} invalid rows.";
-        $this->reset('spreadsheet');
-        Notification::make()->title('Promo code import complete')->body($this->lastImport)->success()->send();
+        Route::post(static::getRoutePath($panel).'/import', ImportPromoCodesController::class)
+            ->middleware(static::getRouteMiddleware($panel))
+            ->name(static::getRelativeRouteName($panel).'.import');
     }
 
     public function setFilter(string $value): void
@@ -121,6 +99,7 @@ class PromoInventory extends Page
             ->select('p.id', 'p.denomination_cents', 'p.status', 'p.import_batch_id', 'p.issued_at', 'p.created_at', 'u.tg_chat_id')
             ->orderByDesc('p.id')->paginate(25);
         return [
+            'denominations' => app(RewardService::class)->denominations(),
             'stock' => $stock, 'codes' => $codes,
             'inventoryTotal' => DB::table('promo_codes')->count(),
             'inventoryAvailable' => DB::table('promo_codes')->where('status', 'available')->count(),
